@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="zh-tw">
+<head>
+  <meta charset="UTF-8" />
+  <title>進階科學計算機</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/10.6.4/math.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      background: linear-gradient(135deg, #74ebd5, #ACB6E5);
+      font-family: "Segoe UI", sans-serif;
+    }
+
+    .calculator {
+      background: #2c3e50;
+      padding: 20px;
+      border-radius: 20px;
+      box-shadow: 0px 10px 25px rgba(0,0,0,0.3);
+      width: 380px;
+      max-width: 95vw;
+      text-align: center;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #result {
+      width: 100%;
+      height: 70px;
+      font-size: 28px;
+      text-align: right;
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      margin-bottom: 15px;
+      background: #ecf0f1;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .buttons {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      flex: 1;
+    }
+
+    button {
+      padding: 16px;
+      font-size: 18px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-weight: bold;
+    }
+
+    button:active { transform: scale(0.95); }
+
+    .num { background: #34495e; color: #ecf0f1; }
+    .op { background: #3498db; color: white; }
+    .eq { background: #e67e22; color: white; }
+    .clr { background: #e74c3c; color: white; }
+    .adv-toggle { background: #16a085; color: white; grid-column: span 2; }
+    .mem-toggle { background: #9b59b6; color: white; }
+
+    /* 手機 RWD - 滿版 */
+    @media (max-width: 600px) {
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100vh;
+        width: 100vw;
+        align-items: stretch;
+      }
+
+      .calculator {
+        width: 100vw;
+        height: 100vh;
+        border-radius: 0;
+        padding: 0;
+      }
+
+      #result {
+        flex: 0 0 80px;
+        font-size: 28px;
+        height: 80px;
+        margin: 0;
+        border-radius: 0;
+      }
+
+      .buttons {
+        flex: 1;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        grid-auto-rows: 1fr;
+        gap: 2px;
+      }
+
+      button {
+        font-size: 20px;
+        border-radius: 0;
+      }
+
+      .modal {
+        width: 90%;
+      }
+    }
+
+    /* 懸浮視窗 */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      background: #fff;
+      padding: 20px;
+      border-radius: 15px;
+      box-shadow: 0px 10px 30px rgba(0,0,0,0.4);
+      z-index: 1000;
+      width: 320px;
+    }
+    #rickModal iframe {
+      border-radius: 10px;
+      margin-top: 10px;
+    }
+    .modal h3 { margin: 0 0 10px 0; }
+    .history-list p {
+      margin: 6px 0;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+    }
+    .history-list p:hover { background: rgba(0,0,0,0.1); }
+    .close-btn {
+      margin-top: 15px;
+      background: #e74c3c;
+      color: white;
+      width: 100%;
+    }
+    .mode-btn {
+      margin-top: 10px;
+      background: #9b59b6;
+      color: white;
+      width: 100%;
+    }
+    #eggList {
+      text-align: left;
+      padding-left: 20px;
+    }
+    #eggList li {
+      margin: 6px 0;
+    }
+
+    /* 遮罩 */
+    .overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.4);
+      z-index: 900;
+    }
+
+    /* 深色模式 */
+    body.dark { background: linear-gradient(135deg, #1f1f1f, #3a3a3a); }
+    body.dark .calculator { background: #111; }
+    body.dark #result { background: #222; color: #0f0; }
+    body.dark .num { background: #333; color: #eee; }
+    body.dark .op { background: #007acc; }
+    body.dark .eq { background: #ff9500; }
+    body.dark .clr { background: #d32f2f; }
+    body.dark .adv-toggle { background: #13856e; }
+    body.dark .mem-toggle { background: #6a1b9a; }
+    body.dark .modal { background: #222; color: #eee; }
+    body.dark .modal button { background: #333; }
+    body.dark .close-btn { background: #d32f2f; }
+    body.dark .mode-btn { background: #6a1b9a; }
+    body.dark .overlay { background: rgba(0,0,0,0.7); }
+    body.dark .history-list p:hover { background: rgba(255,255,255,0.1); }
+
+    /* Toast 通知 (右上) */
+#toastContainer {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  min-width: 200px;
+  max-width: 320px;
+  background: rgba(0,0,0,0.85);
+  color: #fff;
+  padding: 10px 14px;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.3);
+  transform: translateX(110%);
+  opacity: 0;
+  transition: transform 300ms ease, opacity 300ms ease;
+  font-size: 14px;
+}
+.toast.show { transform: translateX(0); opacity: 1; }
+.toast .title { font-weight: 700; margin-bottom: 4px; }
+.toast .msg { line-height: 1.2; font-size: 13px; }
+body.dark #toastContainer .toast { background: rgba(255,255,255,0.08); color: #fff; }
+/* 彩蛋清單按鈕：右下角固定 */
+#eggBtn {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: #9b59b6;
+  color: white;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 50px;
+  cursor: pointer;
+  font-size: 16px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  display: none; /* 一開始隱藏 */
+  z-index: 1001;
+}
+#eggBtn.show { display: block; }
+
+
+  </style>
+</head>
+<body>
+  <!-- Toast container (右上通知) -->
+<div id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- 彩蛋彈窗 (Rickroll) -->
+  <div class="modal" id="rickModal">
+    <h3>🎉 你觸發了隱藏彩蛋！</h3>
+    <video id="rickVideo" width="280" controls autoplay>
+      <source src="rickroll.mp4" type="video/mp4">
+      您的瀏覽器不支援影片播放。
+    </video>
+    <button class="close-btn" onclick="closeRick()">關閉</button>
+  </div>
+
+  <!-- 彩蛋彈窗 (一般文字) -->
+  <div class="modal" id="msgModal">
+    <h3>🎉 你觸發了隱藏彩蛋！</h3>
+    <p id="msgContent"></p>
+    <button class="close-btn" onclick="closeMsg()">關閉</button>
+  </div>
+
+  <!-- 彩蛋收集列表 -->
+  <div class="modal" id="eggModal">
+    <h3>🥚 彩蛋收集列表</h3>
+    <p id="eggProgress">已解鎖 0 / 4</p>
+    <ul id="eggList"></ul>
+    <button class="close-btn" onclick="closeEggs()">關閉</button>
+  </div>
+
+  <div class="calculator">
+    <input type="text" id="result">
+
+    <div class="buttons">
+      <button class="clr" onclick="clr()">C</button>
+      <button class="op" onclick="dis('/')">÷</button>
+      <button class="op" onclick="dis('*')">×</button>
+      <button class="op" onclick="dis('-')">−</button>
+
+      <button class="num" onclick="dis('7')">7</button>
+      <button class="num" onclick="dis('8')">8</button>
+      <button class="num" onclick="dis('9')">9</button>
+      <button class="op" onclick="dis('+')">+</button>
+
+      <button class="num" onclick="dis('4')">4</button>
+      <button class="num" onclick="dis('5')">5</button>
+      <button class="num" onclick="dis('6')">6</button>
+      <button class="eq" onclick="solve()">=</button>
+
+      <button class="num" onclick="dis('1')">1</button>
+      <button class="num" onclick="dis('2')">2</button>
+      <button class="num" onclick="dis('3')">3</button>
+      <button class="num" onclick="dis('.')">.</button>
+
+      <button class="num" onclick="dis('0')">0</button>
+      <button class="adv-toggle" onclick="openAdv()">進階功能</button>
+      <button class="mem-toggle" onclick="openMem()">記憶</button>
+    </div>
+    <!-- 彩蛋清單按鈕容器 -->
+    <div id="eggBtnContainer"></div>
+  </div>
+
+  <!-- 懸浮進階功能 -->
+  <div class="overlay" id="overlay" onclick="closeAll()"></div>
+  <div class="modal" id="advModal">
+    <h3>進階功能</h3>
+    <div class="history-list">
+      <button onclick="dis('sin(')">sin</button>
+      <button onclick="dis('cos(')">cos</button>
+      <button onclick="dis('tan(')">tan</button>
+      <button onclick="dis('log(')">log</button>
+      <button onclick="dis('ln(')">ln</button>
+      <button onclick="dis('(')">(</button>
+      <button onclick="dis(')')">)</button>
+      <button onclick="dis('^')">^</button>
+      <button onclick="dis('sqrt(')">√</button>
+      <button onclick="dis('!')">!</button>
+      <button onclick="dis('pi')">π</button>
+      <button onclick="dis('e')">e</button>
+
+    </div>
+    <button class="mode-btn" onclick="toggleMode()" id="modeBtn">模式：DEG</button>
+    <button class="close-btn" onclick="closeAll()">關閉</button>
+  </div>
+
+      <!-- 獨立的彩蛋清單按鈕 -->
+<button id="eggBtn" onclick="openEggs()">🥚 彩蛋清單</button>
+  <!-- 懸浮記憶功能 -->
+  <div class="modal" id="memModal">
+    <h3>最近運算紀錄</h3>
+    <div class="history-list" id="memList"></div>
+    <button class="close-btn" onclick="closeAll()">關閉</button>
+  </div>
+
+  <script>
+    const result = document.getElementById("result");
+    const advModal = document.getElementById("advModal");
+    const memModal = document.getElementById("memModal");
+    const overlay = document.getElementById("overlay");
+    const modeBtn = document.getElementById("modeBtn");
+    const memList = document.getElementById("memList");
+    const eggBtnContainer = document.getElementById("eggBtnContainer");
+
+    let mode = "DEG"; 
+    let memory = [];
+
+    // 🎉 彩蛋系統
+    const eggs = {
+      "2484345508": { unlocked: false, type: "video", desc: "Rickroll 🎶" },
+      "3.14159":     { unlocked: false, type: "msg",   desc: "π 彩蛋 🥧", msg: "Pi is everywhere..." },
+      "2025":        { unlocked: false, type: "msg",   desc: "未來在你手中！ ✨", msg: "Hello from the future 2025!" },
+      "404":         { unlocked: false, type: "msg",   desc: "找不到答案 🕵️‍♂️", msg: "Error 404: Answer not found!" },
+      "114514":      { unlocked: false, type: "toast", desc: "いいよ！ こいよ！", msg: "いいよ！ こいよ！" }
+    };
+
+
+
+    // 顯示右上 toast（可點擊關閉）
+function showToast(title, message, duration = 3000) {
+  const container = document.getElementById('toastContainer');
+  if (!container) return;
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.innerHTML = `<div class="title">${title}</div><div class="msg">${message}</div>`;
+  container.appendChild(t);
+
+  // 觸發動畫
+  requestAnimationFrame(() => t.classList.add('show'));
+
+  const hide = () => {
+    t.classList.remove('show');
+    setTimeout(() => { try { t.remove(); } catch (e){} }, 350);
+  };
+
+  t.addEventListener('click', hide);
+  setTimeout(hide, duration);
+}
+
+// ✅ unlockEgg 新版：video 可以重複觸發播放，但 toast/清單只顯示一次
+// ✅ unlockEgg 新版
+function unlockEgg(key, allowRepeat = false) {
+  const egg = eggs[key];
+  if (!egg) return;
+  const wasUnlocked = egg.unlocked;
+
+  if (!wasUnlocked) {
+    egg.unlocked = true;
+    renderEggs();
+
+    // 第一次解鎖時顯示右下角按鈕
+    const btn = document.getElementById('eggBtn');
+    if (btn) btn.classList.add("show");
+  }
+
+  if (egg.type === 'video') {
+    if (!wasUnlocked) showToast('彩蛋解鎖', egg.desc, 3500);
+    if (allowRepeat || !wasUnlocked) openRick();
+  }
+  else if (egg.type === 'msg') {
+    if (!wasUnlocked) {
+      openMsg(egg.msg || egg.desc);
+      showToast('彩蛋', egg.msg || egg.desc, 3000);
+    }
+  }
+  else if (egg.type === 'toast') {
+    if (!wasUnlocked) {
+      showToast('彩蛋', egg.msg || egg.desc, 3000);
+    }
+  }
+}
+
+
+    // ✅ 檢查彩蛋
+function checkEgg(num, expr = "") {
+  const key = num.toString();
+
+  if (eggs[key]) {
+    // Rickroll (影片類型) → 允許重複播放
+    if (eggs[key].type === "video") {
+      unlockEgg(key, true);
+    } else {
+      unlockEgg(key);
+    }
+  }
+
+  // 114514：僅當數值或計算結果等於 114514
+  if (Number(num) === 114514) {
+    unlockEgg("114514");
+    playEggAudio();
+  }
+}
+
+    // ✅ 彩蛋列表更新
+    function renderEggs() {
+      const eggList = document.getElementById("eggList");
+      const eggProgress = document.getElementById("eggProgress");
+      eggList.innerHTML = "";
+
+      const total = Object.keys(eggs).length;
+      const unlocked = Object.values(eggs).filter(e => e.unlocked).length;
+
+      eggProgress.textContent = `已解鎖 ${unlocked} / ${total}`;
+
+      for (const [num, egg] of Object.entries(eggs)) {
+        const li = document.createElement("li");
+        li.textContent = egg.unlocked ? `✅ ${egg.desc}` : "❓ 未解鎖";
+        eggList.appendChild(li);
+      }
+    }
+
+    // ✅ 彈窗控制 (Rickroll)
+    function openRick() {
+  const modal = document.getElementById("rickModal");
+  modal.style.display = "block";
+  overlay.style.display = "block";
+  const vid = document.getElementById("rickVideo");
+  try { vid.currentTime = 0; } catch(e){}
+  try { vid.volume = 0.5; } catch(e){}
+  vid.play().catch(()=>{}); // 有些瀏覽器可能阻擋自動播放
+
+  // 嘗試進入全螢幕（若允許）
+  if (vid.requestFullscreen) {
+    vid.requestFullscreen().catch(()=>{});
+  } else if (vid.webkitRequestFullscreen) {
+    vid.webkitRequestFullscreen();
+  } else if (vid.msRequestFullscreen) {
+    vid.msRequestFullscreen();
+  }
+}
+
+function closeRick() {
+  document.getElementById("rickModal").style.display = "none";
+  overlay.style.display = "none";
+  const vid = document.getElementById("rickVideo");
+  try { vid.pause(); } catch(e){}
+  // 嘗試退出全螢幕
+  if (document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement) {
+    if (document.exitFullscreen) {
+      document.exitFullscreen().catch(()=>{});
+    } else if (document.webkitExitFullscreen) {
+      document.webkitExitFullscreen();
+    } else if (document.msExitFullscreen) {
+      document.msExitFullscreen();
+    }
+  }
+}
+
+    // ✅ 彈窗控制 (文字訊息)
+    function openMsg(msg) {
+      document.getElementById("msgContent").textContent = msg;
+      document.getElementById("msgModal").style.display = "block";
+      overlay.style.display = "block";
+    }
+    function closeMsg() {
+      document.getElementById("msgModal").style.display = "none";
+      overlay.style.display = "none";
+    }
+
+    // ✅ 彈窗控制 (彩蛋列表)
+    function openEggs() {
+      document.getElementById("eggModal").style.display = "block";
+      overlay.style.display = "block";
+    }
+    function closeEggs() {
+      document.getElementById("eggModal").style.display = "none";
+      overlay.style.display = "none";
+    }
+
+    // 🎯 修改 solve() → 加入 checkEgg()
+    function solve() {
+      let expr = result.value.replace(/\*\*/g, "^");
+
+      const funcs = ["sin","cos","tan","log","ln","sqrt"];
+      funcs.forEach(f => {
+        let regex = new RegExp(f + "\\([^)]*$");
+        if (regex.test(expr)) expr += ")";
+      });
+
+      if (mode === "DEG") {
+        expr = expr.replace(/(sin|cos|tan)\(([^)]+)\)/g, "$1($2 deg)");
+      }
+
+      try {
+        let ans = math.evaluate(expr);
+
+        if (typeof ans === "number" || math.typeOf(ans) === "BigNumber") {
+          let num = Number(ans);
+          if (!isFinite(num)) {
+            result.value = "Error";
+            return;
+          }
+
+          checkEgg(num, expr);
+
+          if (Math.abs(num) >= 1e12 || (Math.abs(num) > 0 && Math.abs(num) < 1e-6)) {
+            result.value = num.toExponential(10);
+          } else {
+            result.value = parseFloat(num.toFixed(10)).toString();
+          }
+        } else {
+          result.value = ans.toString();
+        }
+
+        addMemory(expr, result.value);
+      } catch {
+        result.value = "Error";
+      }
+
+      result.scrollLeft = result.scrollWidth;
+    }
+
+    math.config({ number: 'BigNumber', precision: 64 });
+
+
+
+
+function playEggAudio() {
+  const audio = document.getElementById('eggAudio');
+  if (!audio) return;
+
+  audio.currentTime = 0;  // 從頭開始
+  audio.volume = 0.3;     // 音量可調整
+
+  audio.play().then(() => {
+    // 5 秒後自動暫停並回到開頭
+    setTimeout(() => {
+      audio.pause();
+      audio.currentTime = 0;
+    }, 5000);
+  }).catch(err => {
+    console.log("音效播放失敗：", err);
+  });
+}
+
+
+
+    function dis(val) {
+  if (result.value === "Error") result.value = "";
+
+  const start = result.selectionStart;
+  const end = result.selectionEnd;
+  const text = result.value;
+
+  // 如果選取範圍有文字 → 直接替換掉
+  result.value = text.slice(0, start) + val + text.slice(end);
+
+  // 移動游標到新插入文字之後
+  const pos = start + val.length;
+  result.selectionStart = result.selectionEnd = pos;
+
+  result.focus();
+}
+
+
+    function clr() { result.value = ""; }
+
+    function toggleMode() {
+      mode = (mode === "DEG") ? "RAD" : "DEG";
+      modeBtn.textContent = "模式：" + mode;
+    }
+
+    function openAdv() { advModal.style.display = "block"; overlay.style.display = "block"; }
+    function openMem() { memModal.style.display = "block"; overlay.style.display = "block"; }
+    function closeAll() {
+      advModal.style.display = "none";
+      memModal.style.display = "none";
+      overlay.style.display = "none";
+    }
+
+    // 紀錄最近 5 筆運算
+    function addMemory(expr, ans) {
+      const entry = `${expr} = ${ans}`;
+      if (memory[0] === entry) return;
+      memory.unshift(entry);
+      if (memory.length > 5) memory.pop();
+      renderMemory();
+    }
+    function renderMemory() {
+      memList.innerHTML = "";
+      memory.forEach(item => {
+        const p = document.createElement("p");
+        p.textContent = item;
+        p.onclick = () => { result.value = item.split("=")[1].trim(); };
+        memList.appendChild(p);
+      });
+    }
+
+    // 鍵盤輸入
+    document.addEventListener('keydown', function(event) {
+  if (event.key === 'Enter') {
+    solve();
+    event.preventDefault(); // 防止表單送出
+  }
+  // 不再處理 Backspace，交給瀏覽器自己刪
+});
+
+  </script>
+  <audio id="eggAudio" src="114514.mp3" preload="auto"></audio>
+
+</body>
+</html>
